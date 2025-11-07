@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>パスワード脆弱性チェッカー</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(to bottom, #e8f5e9, #c8e6c9);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #4caf50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            font-size: 14px;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 2px;
+            font-size: 15px;
+            background: #fafafa;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            outline: none;
+            border-color: #4caf50;
+            background: #fff;
+        }
+
+        .result-section {
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 1px solid #e0e0e0;
+            display: none;
+        }
+
+        .result-section.active {
+            display: block;
+        }
+
+        .strength-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .strength-bar-container {
+            width: 100%;
+            height: 12px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .strength-bar {
+            height: 100%;
+            transition: width 0.4s ease, background-color 0.4s ease;
+            width: 0%;
+        }
+
+        .strength-bar.weak {
+            background: #f44336;
+        }
+
+        .strength-bar.fair {
+            background: #ff9800;
+        }
+
+        .strength-bar.good {
+            background: #ffc107;
+        }
+
+        .strength-bar.strong {
+            background: #8bc34a;
+        }
+
+        .strength-bar.very-strong {
+            background: #4caf50;
+        }
+
+        .strength-text {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 15px;
+        }
+
+        .strength-text.weak {
+            color: #f44336;
+        }
+
+        .strength-text.fair {
+            color: #ff9800;
+        }
+
+        .strength-text.good {
+            color: #ffc107;
+        }
+
+        .strength-text.strong {
+            color: #8bc34a;
+        }
+
+        .strength-text.very-strong {
+            color: #4caf50;
+        }
+
+        .crack-time {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 2px;
+            margin-top: 15px;
+        }
+
+        .crack-time-label {
+            font-size: 13px;
+            color: #777;
+            margin-bottom: 5px;
+        }
+
+        .crack-time-value {
+            font-size: 18px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .suggestions {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff3e0;
+            border-left: 3px solid #ff9800;
+            border-radius: 2px;
+        }
+
+        .suggestions-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #e65100;
+            margin-bottom: 8px;
+        }
+
+        .suggestions ul {
+            padding-left: 20px;
+        }
+
+        .suggestions li {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-box {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 2px;
+            margin-top: 20px;
+            border-left: 3px solid #4caf50;
+        }
+
+        .info-box p {
+            font-size: 13px;
+            color: #2e7d32;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>パスワード脆弱性チェッカー</h1>
+            <p>パスワードの強度を確認しましょう</p>
+        </div>
+
+        <div class="content">
+            <div class="form-group">
+                <label for="username">ユーザー名</label>
+                <input type="text" id="username" placeholder="ユーザー名を入力">
+            </div>
+
+            <div class="form-group">
+                <label for="password">パスワード</label>
+                <input type="password" id="password" placeholder="パスワードを入力">
+            </div>
+
+            <div class="result-section" id="resultSection">
+                <div class="strength-label">強度レベル</div>
+                <div class="strength-bar-container">
+                    <div class="strength-bar" id="strengthBar"></div>
+                </div>
+                <div class="strength-text" id="strengthText"></div>
+
+                <div class="crack-time">
+                    <div class="crack-time-label">解析にかかる時間（総当たり攻撃）</div>
+                    <div class="crack-time-value" id="crackTime"></div>
+                </div>
+
+                <div id="suggestionsBox"></div>
+            </div>
+
+            <div class="info-box">
+                <p>※ このツールは教育目的で作成されています。実際のパスワードを入力しないでください。</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const resultSection = document.getElementById('resultSection');
+        const strengthBar = document.getElementById('strengthBar');
+        const strengthText = document.getElementById('strengthText');
+        const crackTime = document.getElementById('crackTime');
+        const suggestionsBox = document.getElementById('suggestionsBox');
+
+        const strengthLabels = ['非常に弱い', '弱い', '普通', '強い', '非常に強い'];
+        const strengthClasses = ['weak', 'fair', 'good', 'strong', 'very-strong'];
+
+        function validateInput(text) {
+            return /^[a-zA-Z0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]*$/.test(text);
+        }
+
+        function translateFeedback(text) {
+            const translations = {
+                'This is a top-10 common password': 'よく使われるパスワードです',
+                'This is a top-100 common password': '非常によく使われるパスワードです',
+                'This is a very common password': '一般的なパスワードです',
+                'This is similar to a commonly used password': '一般的なパスワードに似ています',
+                'A word by itself is easy to guess': '単語そのものは推測されやすいです',
+                'Names and surnames by themselves are easy to guess': '名前や苗字は推測されやすいです',
+                'Common names and surnames are easy to guess': '一般的な名前は推測されやすいです',
+                'Add another word or two. Uncommon words are better.': '単語を追加してください。珍しい単語が効果的です。',
+                'Use a longer keyboard pattern with more turns': 'より長く複雑なキーボードパターンを使用してください',
+                'Avoid repeated words and characters': '同じ単語や文字の繰り返しを避けてください',
+                'Avoid sequences': '連続した文字列を避けてください',
+                'Avoid recent years': '最近の年号を避けてください',
+                'Avoid years that are associated with you': '自分に関連する年号を避けてください',
+                'Avoid dates and years that are associated with you': '自分に関連する日付や年号を避けてください',
+                'Capitalization doesn\'t help very much': '大文字化だけでは効果が薄いです',
+                'All-uppercase is almost as easy to guess as all-lowercase': 'すべて大文字でも小文字と同様に推測されやすいです',
+                'Reversed words aren\'t much harder to guess': '逆順の単語でも推測されやすさは変わりません',
+                'Predictable substitutions like \'@\' instead of \'a\' don\'t help very much': '予測可能な置換(@をaの代わりなど)は効果が薄いです'
+            };
+            
+            return translations[text] || text;
+        }
+
+        function analyzePassword() {
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+
+            if (!password) {
+                resultSection.classList.remove('active');
+                return;
+            }
+
+            if (!validateInput(password)) {
+                alert('英数字と記号のみ入力できます');
+                passwordInput.value = passwordInput.value.replace(/[^a-zA-Z0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/g, '');
+                return;
+            }
+
+            const userInputs = username ? [username] : [];
+            const result = zxcvbn(password, userInputs);
+
+            resultSection.classList.add('active');
+
+            const score = result.score;
+            const percentage = ((score + 1) / 5) * 100;
+
+            strengthBar.style.width = percentage + '%';
+            strengthBar.className = 'strength-bar ' + strengthClasses[score];
+            
+            strengthText.textContent = strengthLabels[score];
+            strengthText.className = 'strength-text ' + strengthClasses[score];
+
+            const crackTimeDisplay = result.crack_times_display.offline_slow_hashing_1e4_per_second;
+            crackTime.textContent = translateCrackTime(crackTimeDisplay);
+
+            if (result.feedback.warning || result.feedback.suggestions.length > 0) {
+                let html = '<div class="suggestions">';
+                html += '<div class="suggestions-title">改善のヒント</div>';
+                html += '<ul>';
+                
+                if (result.feedback.warning) {
+                    html += '<li>' + translateFeedback(result.feedback.warning) + '</li>';
+                }
+                
+                result.feedback.suggestions.forEach(suggestion => {
+                    html += '<li>' + translateFeedback(suggestion) + '</li>';
+                });
+                
+                html += '</ul></div>';
+                suggestionsBox.innerHTML = html;
+            } else {
+                suggestionsBox.innerHTML = '';
+            }
+        }
+
+        function translateCrackTime(timeString) {
+            const translations = {
+                'less than a second': '一瞬',
+                'centuries': '世紀',
+                'years': '年',
+                'year': '年',
+                'months': 'ヶ月',
+                'month': 'ヶ月',
+                'days': '日',
+                'day': '日',
+                'hours': '時間',
+                'hour': '時間',
+                'minutes': '分',
+                'minute': '分',
+                'seconds': '秒',
+                'second': '秒'
+            };
+
+            let result = timeString;
+            for (const [eng, jpn] of Object.entries(translations)) {
+                result = result.replace(eng, jpn);
+            }
+            return result;
+        }
+
+        function translateFeedback(text) {
+            const translations = {
+                'This is a top-10 common password': 'よく使われるパスワードです',
+                'This is a top-100 common password': '非常によく使われるパスワードです',
+                'This is a very common password': '一般的なパスワードです',
+                'This is similar to a commonly used password': '一般的なパスワードに似ています',
+                'A word by itself is easy to guess': '単語そのものは推測されやすいです',
+                'Names and surnames by themselves are easy to guess': '名前や苗字は推測されやすいです',
+                'Common names and surnames are easy to guess': '一般的な名前は推測されやすいです',
+                'Add another word or two. Uncommon words are better.': '単語を追加してください。珍しい単語が効果的です。',
+                'Use a longer keyboard pattern with more turns': 'より長く複雑なキーボードパターンを使用してください',
+                'Avoid repeated words and characters': '同じ単語や文字の繰り返しを避けてください',
+                'Avoid sequences': '連続した文字列を避けてください',
+                'Avoid recent years': '最近の年号を避けてください',
+                'Avoid years that are associated with you': '自分に関連する年号を避けてください',
+                'Avoid dates and years that are associated with you': '自分に関連する日付や年号を避けてください',
+                'Capitalization doesn\'t help very much': '大文字化だけでは効果が薄いです',
+                'All-uppercase is almost as easy to guess as all-lowercase': 'すべて大文字でも小文字と同様に推測されやすいです',
+                'Reversed words aren\'t much harder to guess': '逆順の単語でも推測されやすさは変わりません',
+                'Predictable substitutions like \'@\' instead of \'a\' don\'t help very much': '予測可能な置換（@をaの代わりなど）は効果が薄いです'
+            };
+            
+            return translations[text] || text;
+        }
+
+        usernameInput.addEventListener('input', (e) => {
+            if (!validateInput(e.target.value)) {
+                e.target.value = e.target.value.replace(/[^a-zA-Z0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/g, '');
+            }
+            analyzePassword();
+        });
+
+        passwordInput.addEventListener('input', analyzePassword);
+    </script>
+</body>
+</html>
